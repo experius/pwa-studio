@@ -20,13 +20,47 @@ const { BrowserPersistence } = Util;
 const storage = new BrowserPersistence();
 
 const isAddressValid = address => !!(address && address.email);
-const isCartReady = cart => cart.details.items_count > 0;
-const isCheckoutReady = checkout => {
-    return (
+const isCartReady = cart => {
+    // Check if cart has items
+    if (!cart.details || cart.details.items_count <= 0) {
+        return false;
+    }
+
+    // Check if subtotal meets minimum order amount
+    const subtotal = cart.totals && cart.totals.subtotal ? cart.totals.subtotal : 0;
+    const minimumOrderAmount = cart.totals && cart.totals.minimum_order_amount 
+        ? cart.totals.minimum_order_amount 
+        : 0;
+
+    // If minimum order amount is not set (0), allow checkout (backend will validate)
+    // Otherwise, check if subtotal meets the minimum
+    return minimumOrderAmount === 0 || subtotal >= minimumOrderAmount;
+};
+const isCheckoutReady = (checkout, cart) => {
+    // Check if checkout form is complete
+    const isFormComplete = (
         isPaymentMethodReady() &&
         isShippingInfoReady() &&
         isShippingMethodReady(checkout)
     );
+
+    if (!isFormComplete) {
+        return false;
+    }
+
+    // Also check if subtotal meets minimum order amount
+    if (!cart || !cart.totals) {
+        return false;
+    }
+
+    const subtotal = cart.totals.subtotal ? cart.totals.subtotal : 0;
+    const minimumOrderAmount = cart.totals.minimum_order_amount 
+        ? cart.totals.minimum_order_amount 
+        : 0;
+
+    // If minimum order amount is not set (0), allow checkout (backend will validate)
+    // Otherwise, check if subtotal meets the minimum
+    return minimumOrderAmount === 0 || subtotal >= minimumOrderAmount;
 };
 const isPaymentMethodReady = () => {
     const paymentMethod = storage.getItem('paymentMethod');
@@ -113,7 +147,7 @@ class CheckoutWrapper extends Component {
             availablePaymentMethods,
             availableShippingMethods,
             isCartReady: isCartReady(cart),
-            isCheckoutReady: isCheckoutReady(checkout),
+            isCheckoutReady: isCheckoutReady(checkout, cart),
             isPaymentMethodReady: isPaymentMethodReady(),
             isShippingInformationReady: isShippingInfoReady(),
             isShippingMethodReady: isShippingMethodReady(checkout),
